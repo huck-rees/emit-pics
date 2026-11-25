@@ -929,8 +929,8 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
     One row per PICS, three columns on a shared time and SZA axis:
 
     * **left** — the QC-retained Landsat 9 OLI-2 BRDF scenes, one dot per scene at its
-      acquisition date (x) and in-patch mean SZA (y). This column carries the SZA tick
-      labels and the row name for the whole row.
+      acquisition date (x) and in-patch mean SZA (y). This column carries the row name
+      for the whole row; every column carries its own SZA tick labels.
     * **middle** — the site's unique EMIT matched pairs. Each pair is two scenes plotted
       at their acquisition date (x) and in-patch mean SZA (y), joined by a near-horizontal
       segment (the pair is SZA-matched, so the connector is nearly flat but spans the
@@ -996,7 +996,7 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
 
     fig = plt.figure(figsize=(fig_w, fig_h))
     gs = GridSpec(n, 3, figure=fig, left=0.115, right=0.99, top=0.925, bottom=0.055,
-                  wspace=0.07, hspace=0.16, width_ratios=[1.0, 1.0, 1.0])
+                  wspace=0.20, hspace=0.16, width_ratios=[1.0, 1.0, 1.0])
     axes = [[fig.add_subplot(gs[i, j]) for j in range(3)] for i in range(n)]
 
     for i, s in enumerate(sites_data):
@@ -1004,8 +1004,8 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
         ax_ls, ax_mp, ax_ts = axes[i]   # columns: OLI-2 | EMIT matched pairs | EMIT BRDF
         show_emit = s.get("show_emit", True)
 
-        # OLI-2 panel (left): one dot per retained scene; this column carries the SZA
-        # tick labels and the row name for all three columns.
+        # OLI-2 panel (left): one dot per retained scene; this column carries the row
+        # name for all three columns (each column labels its own SZA ticks).
         ax_ls.scatter(pd.to_datetime(s.get("ls_dates", [])),
                       np.asarray(s.get("ls_sza", []), float),
                       s=9 * sc, color=c, edgecolors="white", linewidths=0.2 * sc,
@@ -1017,7 +1017,7 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
                    ha="right", va="top", fontsize=6.2 * sc, color="0.35",
                    path_effects=_halo(1.4 * sc))
         # Rotated PICS name identifying the row (black; only the data is coloured).
-        ax_ls.annotate(s["name"], xy=(-0.15, 0.5), xycoords="axes fraction",
+        ax_ls.annotate(s["name"], xy=(-0.25, 0.5), xycoords="axes fraction",
                        rotation=90, ha="center", va="center",
                        fontsize=8 * sc, fontweight="bold", color="black")
 
@@ -1034,7 +1034,8 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
             ax_mp.scatter(np.r_[t1.values, t2.values], np.r_[y1, y2], s=18 * sc, color=c,
                           edgecolors="white", linewidths=0.3 * sc, zorder=3)
             ax_mp.set_ylim(slo, shi)
-            ax_mp.tick_params(axis="y", left=False, labelleft=False)
+            ax_mp.yaxis.set_major_locator(MaxNLocator(3))
+            ax_mp.tick_params(axis="y", labelsize=7 * sc, length=2 * sc)
             ax_mp.text(0.015, 0.06, f"{s['n_pairs']} pairs", transform=ax_mp.transAxes,
                        ha="left", va="bottom", fontsize=6.2 * sc, color="0.35",
                        path_effects=_halo(1.4 * sc))
@@ -1044,7 +1045,8 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
                           s=18 * sc, color=c, edgecolors="white", linewidths=0.3 * sc,
                           zorder=3)
             ax_ts.set_ylim(slo, shi)
-            ax_ts.tick_params(axis="y", left=False, labelleft=False)
+            ax_ts.yaxis.set_major_locator(MaxNLocator(3))
+            ax_ts.tick_params(axis="y", labelsize=7 * sc, length=2 * sc)
             ax_ts.text(0.985, 0.94, f"n = {s['n_brdf']}", transform=ax_ts.transAxes,
                        ha="right", va="top", fontsize=6.2 * sc, color="0.35",
                        path_effects=_halo(1.4 * sc))
