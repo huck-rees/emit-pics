@@ -107,10 +107,13 @@ def _load_brdf_single_channel(cfg):
     """Fig. 4 inputs: the single-channel corrected collapse + pooled-γ bootstrap.
 
     Reads the pooled BRDF design table (``data/brdf/brdf_design.csv``) and, at the
-    channel nearest ``brdf.target_wl``, recomputes the joint fit and the stratified bootstrap for both products via :mod:`emit_pics.brdf_drift`. The
-    bootstrap *draws* are not persisted by the BRDF step (only their summary CSV),
-    and the fits use fixed seeds, so recomputing here is both necessary and exactly
-    reproduces the BRDF step — the same on-the-fly pattern the other builders use.
+    channel nearest ``brdf.single_channel_wl`` (falling back to ``brdf.target_wl``
+    when unset), recomputes the joint fit and the stratified bootstrap for both
+    products via :mod:`emit_pics.brdf_drift`. The single-channel BRDF step persists
+    only a summary of its bootstrap draws, and only at ``target_wl``, so recomputing
+    here is necessary. It uses the same fit code and fixed seeds as that step, but
+    when the display channel differs from ``target_wl`` (e.g. 2204 vs 858 nm) the
+    results describe the display channel, not the BRDF step's own outputs.
     """
     import numpy as np
     from emit_pics import brdf_drift

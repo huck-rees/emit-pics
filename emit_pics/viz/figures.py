@@ -649,7 +649,8 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
 
     A publication-ready recomposition of the two diagnostics the BRDF drift step
     emits (``brdf_corrected_{wl}nm.png`` and ``brdf_bootstrap_{wl}nm.png``) into
-    one three-panel figure at the channel nearest ``brdf.target_wl``:
+    one three-panel figure, redrawn at the channel nearest ``brdf.single_channel_wl``
+    (falling back to ``brdf.target_wl`` when unset):
 
     * **top row** — per-site *corrected* collapse for radiance (A) and reflectance
       (B): each scene's ``rho`` divided by its own ``(alpha_s + beta_s cos theta)``
@@ -659,8 +660,9 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
       with each product's point estimate and the zero line marked.
 
     The fit inputs (``joint``, ``boots``) come precomputed from the runner's loader
-    (``emit_pics.brdf_drift`` on the pooled design table, fixed seeds — identical to
-    the BRDF step), so this builder stays a pure ``(data) -> Figure``.
+    (``emit_pics.brdf_drift`` on the pooled design table, same fit code and fixed
+    seeds as the BRDF step, evaluated at the display channel), so this builder
+    stays a pure ``(data) -> Figure``.
 
     Parameters
     ----------
@@ -673,7 +675,8 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
     T0 : pandas.Timestamp
         Common time origin (earliest scene) — labels the corrected panels' x-axis.
     target_wl : float or None
-        Target band (nm); shown in the slide-theme title only.
+        Displayed band (nm), i.e. the channel the loader actually fit; shown in
+        the slide-theme title only.
     size : str
         Width class resolved by the active theme (default ``double``).
     aspect : float

@@ -1,6 +1,11 @@
 #!/usr/bin/env python
 """Single-channel quasi-BRDF pooled-drift fit at ``brdf.target_wl``.
 
+Note: the manuscript's single-channel figure (built by
+``run_publication_figures.py --figures brdf_single_channel``) is drawn at
+``brdf.single_channel_wl`` when that is set (2204 nm), so its numbers come from a
+different channel than this script's ``target_wl`` (858 nm) outputs.
+
 Second stage of the BRDF workflow (port of
 ``notebooks/BRDF_drift_workflow_allPICS.ipynb`` sections 4b, 5, 6, 7). Reads the
 pooled design table from ``run_brdf_assemble.py`` and, at the single channel
