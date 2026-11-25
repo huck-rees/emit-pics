@@ -923,7 +923,8 @@ def _grid_on_ax(ax, patches, boundary, valcol, norm, cmap, sc):
 
 def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
                       headers=("OLI-2 BRDF\ntime series", "EMIT matched\npairs coverage",
-                               "EMIT BRDF\ntime series")):
+                               "EMIT BRDF\ntime series"),
+                      panel_letters=True):
     """Per-PICS temporal coverage: OLI-2 scenes + EMIT matched pairs + EMIT BRDF scenes.
 
     One row per PICS, three columns on a shared time and SZA axis:
@@ -957,6 +958,10 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
         Figure size in inches (fixed to the publication spec; default 6.5 × 6.0).
     headers : tuple
         The three column titles, drawn over the top row (OLI-2, matched pairs, EMIT BRDF).
+    panel_letters : bool
+        Label each drawn panel ``a)``, ``b)``, ... in reading order (row by row, blank
+        cells skipped), bold 12 pt at the panel's top-left — the same style as the
+        letters added by hand to the other manuscript figures.
     """
     import matplotlib.dates as mdates
     from matplotlib.gridspec import GridSpec
@@ -1067,6 +1072,13 @@ def temporal_coverage(sites_data, *, fig_w=6.5, fig_h=6.0,
                 ax.xaxis.set_major_formatter(mdates.DateFormatter("'%y"))
                 ax.tick_params(axis="x", labelbottom=(i == last_emit_row),
                                labelsize=6.5 * sc, length=2 * sc)
+
+    if panel_letters:
+        drawn = [ax for row in axes for ax in row if ax.axison]
+        for k, ax in enumerate(drawn):
+            ax.text(0.02, 1.06, f"{chr(ord('a') + k)})", transform=ax.transAxes,
+                    ha="left", va="top", fontsize=12 * sc, fontweight="bold",
+                    color="black", zorder=6, path_effects=_halo(2.0 * sc))
 
     axes[0][0].set_title(headers[0], fontsize=7.5 * sc, fontweight="bold", pad=4 * sc)
     axes[0][1].set_title(headers[1], fontsize=7.5 * sc, fontweight="bold", pad=4 * sc)
