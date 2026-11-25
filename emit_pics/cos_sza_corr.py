@@ -11,8 +11,7 @@ and ``t`` in years since the common origin).
 
 Spearman (rank-based) rather than Pearson so the check is robust to the
 non-uniform seasonal sampling of the acquisitions and needs no linearity
-assumption. The companion figure is
-:func:`emit_pics.viz.figures.cos_sza_time_corr`.
+assumption.
 """
 
 from __future__ import annotations

@@ -33,45 +33,6 @@ from emit_pics.viz import figures, style
 # --------------------------------------------------------------------- loaders
 # Each loader reads already-generated pipeline outputs and returns
 # ``(build_kwargs, source_note)``, or ``(None, reason)`` if an input is missing.
-def _load_drift_spectrum(cfg):
-    """Pooled BRDF drift spectrum gamma(lambda), read straight from the BRDF CSV.
-
-    ``data/brdf/brdf_drift_spectrum.csv`` already carries the exact columns the
-    ``figures.drift_spectrum`` builder expects (``product``, ``wavelength``,
-    ``gamma_pct_yr``, ``ci_{lo,hi}_pct_yr``, ``sig_raw``, ``unstable``), so no
-    adaptation is needed — unlike the matched-pairs variant below.
-    """
-    csv = paths.brdf_drift_spectrum()
-    if not csv.exists():
-        return None, f"{csv.name} not found — run scripts/run_brdf_drift_spectrum.py first."
-    return {"df": pd.read_csv(csv)}, csv.name
-
-
-def _load_mp_drift_spectrum(cfg):
-    """Matched-pairs cross-PICS drift spectrum, adapted to the BRDF builder schema.
-
-    Reads the matched-pairs bootstrap drift CSV (``{size}_mp_drift.csv``) and renames
-    its columns into the names ``figures.drift_spectrum`` expects, so the matched-
-    pairs figure is rendered by the same builder as the pooled BRDF spectrum (same
-    specs). The marker is the per-channel drift point estimate and the whiskers its
-    bootstrap 95% CI. Water-vapor absorption bands and unfit (NaN-slope) channels are
-    marked ``unstable`` so the builder drops them, exactly as it drops BRDF's
-    numerically unstable channels.
-    """
-    csv = paths.drift(cfg.patch_size)
-    if not csv.exists():
-        return None, (f"{csv.name} not found — run "
-                      "scripts/run_matched_pairs_drift_analysis.py first.")
-    df = pd.read_csv(csv).rename(columns={
-        "slope_pct_yr": "gamma_pct_yr",
-        "ci_low_pct_yr": "ci_lo_pct_yr",
-        "ci_high_pct_yr": "ci_hi_pct_yr",
-        "raw_significant": "sig_raw",
-    })
-    df["unstable"] = df["absorption_band"].astype(bool) | df["gamma_pct_yr"].isna()
-    return {"df": df}, csv.name
-
-
 def _load_brdf_cos_sza(cfg, *, highlight="Libya 4"):
     """Fig. 2 inputs: the BRDF design table (per-scene cos(SZA) + median rho).
 
@@ -175,21 +136,6 @@ def _load_brdf_site_spectra(cfg):
     ls_tail = f"; Landsat {len(ls_spectra)} PICS" if ls_spectra else "; Landsat none"
     return ({"spectra": spectra, "landsat_spectra": ls_spectra or None},
             f"{len(spectra)} PICS mean spectra{tail}{ls_tail}")
-
-
-def _load_cos_sza_corr(cfg):
-    """Two-sensor cos(theta)/t designs + per-site Spearman corr for figureB1.
-
-    Builds the Landsat 9 (all PICS) and EMIT (invariant PICS only) per-scene
-    designs on one shared time origin via
-    :func:`emit_pics.cos_sza_corr.dual_sensor_design`.
-    """
-    from emit_pics import cos_sza_corr
-    data = cos_sza_corr.dual_sensor_design(cfg)
-    if data is None:
-        return None, "no usable BRDF design (roster empty or no EMIT scenes)."
-    n_ls = 0 if data["ls_corr"] is None else len(data["ls_corr"])
-    return data, f"LS9 {n_ls} PICS + EMIT {len(data['emit_corr'])} PICS cos-SZA/time"
 
 
 def _study_sites(cfg):
@@ -354,16 +300,6 @@ FIGURES = {
                      "build": figures.patch_coverage_single},
     "brdf_cos_sza": {"name": "solargeometry_rad_rfl", "load": _load_brdf_cos_sza,
                      "build": figures.brdf_cos_sza},
-    "brdf_drift_spectrum": {"name": "brdf_drift_spectrum",
-                            "load": _load_drift_spectrum,
-                            "build": figures.drift_spectrum},
-    "mp_drift_spectrum": {"name": "mp_drift_spectrum",
-                          "load": _load_mp_drift_spectrum,
-                          "build": figures.drift_spectrum,
-                          "kwargs": {"sig_col": "sig_raw",
-                                     "sig_label": "significant (95% CI excludes 0)",
-                                     "ylim": (-5.0, 5.0),
-                                     "title": "EMIT matched-pairs radiometric drift spectrum"}},
     "brdf_single_channel": {"name": "brdf_singlechannel_{wl}nm",
                             "load": _load_brdf_single_channel,
                             "build": figures.brdf_single_channel},
@@ -382,9 +318,6 @@ FIGURES = {
     "emit_oli2_bands": {"name": "emit_oli2_band_comparison",
                         "load": _load_emit_oli2_bands,
                         "build": figures.emit_oli2_band_comparison},
-    "cos_sza_time_corr": {"name": "cos_sza_time_corr",
-                          "load": _load_cos_sza_corr,
-                          "build": figures.cos_sza_time_corr},
 }
 
 

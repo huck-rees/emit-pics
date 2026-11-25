@@ -1,13 +1,13 @@
 #!/usr/bin/env python
-"""Within-site correlation of solar geometry (cos theta) with time (Appendix B).
+"""Within-site correlation of solar geometry (cos theta) with time.
 
 The pooled quasi-BRDF drift model assumes that, within a site, ``cos(SZA)`` does
 not covary with acquisition time ``t`` — otherwise a geometry-vs-time trend would
 be partly absorbed by the shared drift term. This runner assembles the same
 pooled per-scene design table the BRDF drift fit uses
-(:func:`emit_pics.brdf_drift.assemble_design`), reports the per-PICS **Spearman**
-rank correlation between ``cos(SZA)`` and ``t``, and renders the five-panel
-publication scatter.
+(:func:`emit_pics.brdf_drift.assemble_design`) and reports the per-PICS **Spearman**
+rank correlation between ``cos(SZA)`` and ``t``. The results are reported in
+the manuscript text (no figure).
 
 Pure local post-processor. Requires the per-site geometry tables + QC sheets and
 the cached per-scene per-channel CSVs (the same inputs as the BRDF workflow).
@@ -15,7 +15,6 @@ the cached per-scene per-channel CSVs (the same inputs as the BRDF workflow).
 Outputs
 -------
 * ``data/cos_sza_corr/cos_sza_time_corr.csv`` — per-site n, Spearman rho, p (+ sidecar).
-* ``figures/publication/manuscript/cos_sza_time_corr.{pdf,svg}`` — the scatter figure.
 
 Set the roster in run_config.yaml (``brdf:`` block), then run::
 
@@ -26,11 +25,6 @@ import sys
 
 from emit_pics import brdf_drift, cos_sza_corr, paths, provenance
 from emit_pics.run_config import load_config
-from emit_pics.viz import figures, style
-
-#: Figure output stem (theme decides the extensions + directory).
-FIG_NAME = "cos_sza_time_corr"
-
 
 def main() -> int:
     cfg = load_config()
@@ -66,15 +60,6 @@ def main() -> int:
         provenance.write_sidecar(ls_csv, cfg.as_dict())
         print(f"Landsat results CSV -> {ls_csv}")
 
-    # 3. Publication figure (manuscript theme -> figures/publication/manuscript/).
-    with style.theme("manuscript"):
-        fig = figures.cos_sza_time_corr(
-            data["emit_obs"], data["emit_corr"],
-            ls_obs=data["ls_obs"], ls_corr=data["ls_corr"],
-            order=data["order"], T0=T0)
-        written = style.save(fig, FIG_NAME)
-    for p in written:
-        print(f"Figure -> {p}")
     print("Done.")
     return 0
 
