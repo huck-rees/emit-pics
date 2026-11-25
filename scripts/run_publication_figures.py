@@ -34,7 +34,7 @@ from emit_pics.viz import figures, style
 # Each loader reads already-generated pipeline outputs and returns
 # ``(build_kwargs, source_note)``, or ``(None, reason)`` if an input is missing.
 def _load_brdf_cos_sza(cfg, *, highlight="Libya 4"):
-    """Fig. 2 inputs: the BRDF design table (per-scene cos(SZA) + median rho).
+    """Solar-geometry (cos-SZA) figure inputs: the BRDF design table (per-scene cos(SZA) + median rho).
 
     Restricted to one PICS (*highlight*, default Libya 4) so the panels are a clean
     single-surface fit; the builder accepts ``site=None`` to pool all sites.
@@ -65,7 +65,7 @@ def _load_brdf_cos_sza(cfg, *, highlight="Libya 4"):
 
 
 def _load_brdf_single_channel(cfg):
-    """Fig. 4 inputs: the single-channel corrected collapse + pooled-γ bootstrap.
+    """Single-channel figure inputs: the corrected collapse + pooled-γ bootstrap.
 
     Reads the pooled BRDF design table (``data/brdf/brdf_design.csv``) and, at the
     channel nearest ``brdf.single_channel_wl`` (falling back to ``brdf.target_wl``
@@ -167,7 +167,7 @@ def _load_africa_inset(cfg):
 
 
 def _load_coverage_single(cfg, *, highlight="Libya 4", coverage_product="rfl"):
-    """Fig. 1C inputs: the highlighted site's coverage-tagged patch grid + boundary."""
+    """Fig. 1D inputs: the highlighted site's coverage-tagged patch grid + boundary."""
     from emit_pics.id_granules import load_patches
     from emit_pics.config import pics_geodataframe
     bnds = paths.patch_bnds(highlight)

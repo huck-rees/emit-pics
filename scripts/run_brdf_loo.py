@@ -144,7 +144,7 @@ def main() -> int:
         for p in style.save(fig, "brdf_loo_gamma_overlay"):
             print(f"  figure -> {p}")
 
-    # 7. Leave-TWO-out companion (Appendix C): drop two sites and pool the rest. With
+    # 7. Leave-TWO-out companion (Appendix B): drop two sites and pool the rest. With
     #    four invariant PICS this is C(4,2) = 6 combos, each pooling two sites — a
     #    harder robustness check than leave-one-out (fewer sites per fit).
     l2o_combos = brdf_loo.leave_k_out_combos(sites, 2)

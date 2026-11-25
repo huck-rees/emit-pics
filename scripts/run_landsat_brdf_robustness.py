@@ -10,7 +10,7 @@ estimators:
    CIs overlap (:func:`emit_pics.brdf_drift.consistency_check`) — i.e. is one shared
    drift supportable, or does a site disagree? Writes a table + forest plot.
 
-2. **Leave-one-out (EMIT Appendix C analog).** Refit the pooled shared-γ spectrum
+2. **Leave-one-out (analog of the EMIT leave-one-out check, Appendix B).** Refit the pooled shared-γ spectrum
    five times, each dropping one PICS (:func:`emit_pics.brdf_loo.leave_one_out_drift_spectra`),
    to check no single site drives the pooled drift. Writes a tidy spectrum CSV +
    summary + overlay figure.

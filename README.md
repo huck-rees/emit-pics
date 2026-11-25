@@ -91,7 +91,7 @@ Every stage operates on all patches of `patch_size` (the batched runners) and on
 | `landsat` | `cube_extract` → `qc_products` → `brdf_drift_spectrum` → `robustness` | OLI-2 control; AWS; then **review the Landsat QC**. |
 | `compare` | `emit_oli2_band_comparison` | EMIT vs OLI-2 at the seven bands. |
 | `figures` | `publication_figures` → `data_volume_table` | Main figures + Table 1. |
-| `appendix` | `cos_sza_corr` → `brdf_loo` | cos(SZA)–time check; leave-one/two-out (Appendix B/C). |
+| `appendix` | `cos_sza_corr` → `brdf_loo` | cos(SZA)–time check (reported in text, no figure); leave-one/two-out (Appendix B). |
 | `all` | every stage above, in order | Stops at the manual QC gate until the worksheets are reviewed. |
 
 Each step is an isolated subprocess that reads `run_config.yaml` itself, so a failure stops the pipeline with that step's own message. The patch-size sensitivity (Appendix A) needs a separate 20 km run — set 20 km patches + `brdf.label: 20km`, re-run `extract` → `brdf`, then `run_patch_size_sensitivity.py` — so it is not part of `appendix`.

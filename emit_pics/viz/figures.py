@@ -1082,7 +1082,7 @@ def landsat_invariance_spectra(persite, loo, *, fig_w=6.5, fig_h=7.2,
 
     No interpolation between bands — each estimate is an independent dot with a
     horizontal 95% bootstrap CI whisker, drift gamma on the x-axis. Every panel is
-    one OLI-2 band and holds five rows coloured by PICS (the Fig.~4 colour scheme).
+    one OLI-2 band and holds five rows coloured by PICS (the shared per-PICS colour scheme).
     In reading order:
 
     * **panels 1-7** — per-site standalone gamma at each band (row = that PICS).
@@ -1246,7 +1246,7 @@ def emit_drift_spectrum_overlay(mp, brdf, *, fig_w=6.5, fig_h=4.8, ylim=(-3.0, 3
 
 
 def emit_oli2_band_comparison(bands, *, fig_w=6.5, fig_h=3.1):
-    """EMIT-vs-Landsat drift synthesised into the 7 OLI-2 reflective bands (Fig.~5 style).
+    """EMIT-vs-Landsat drift synthesised into the 7 OLI-2 reflective bands (Landsat-invariance forest-plot style).
 
     One panel per band; in each, a dot + 95% bootstrap CI whisker for the measured
     Landsat TOA reflectance drift, the EMIT-synthesised TOA radiance drift, and the
@@ -1300,7 +1300,7 @@ def patch_coverage_single(patches, boundary, *, count_col="n_gran_ovlp_rfl",
                           count_label="L2A reflectance", annotate="both",
                           cmap="viridis_r", panel_in=6.0, scale_km=20,
                           suptitle=None):
-    """Fig. 1C: one PICS's patch grid shaded by per-patch scene coverage (n).
+    """Fig. 1D: one PICS's patch grid shaded by per-patch scene coverage (n).
 
     Patches (UTM CRS) are shaded by *count_col* (the fully-covering-scene count),
     the PICS boundary is outlined, each patch is annotated (id and/or n), and a
