@@ -1224,15 +1224,23 @@ def emit_drift_spectrum_overlay(mp, brdf, *, fig_w=6.5, fig_h=4.8, ylim=(-3.0, 3
         blo = b["ci_lo_pct_yr"].to_numpy(float); bhi = b["ci_hi_pct_yr"].to_numpy(float)
         sig = b["sig_raw"].astype(bool).to_numpy()
         col = style.PRODUCT_STYLE[prod]["color"]
-        # not significant: hollow dot + normal whisker; significant: filled + thicker.
+        # CI includes 0: open product-colour dot + whisker, bold enough to stand out
+        # from the grey matched-pairs band. CI excludes 0: larger filled dot with a
+        # black outline and black whisker.
         if (~sig).any():
             ax.errorbar(bw[~sig], bg[~sig], yerr=[bg[~sig] - blo[~sig], bhi[~sig] - bg[~sig]],
-                        fmt="o", ms=2.2 * sc, mfc="white", mec=col, ecolor=col,
-                        elinewidth=0.45 * sc, capsize=0, zorder=3)
+                        fmt="o", ms=2.8 * sc, mfc="white", mec=col, mew=0.9 * sc,
+                        ecolor=col, elinewidth=0.75 * sc, capsize=0, zorder=3)
         if sig.any():
             ax.errorbar(bw[sig], bg[sig], yerr=[bg[sig] - blo[sig], bhi[sig] - bg[sig]],
-                        fmt="o", ms=2.8 * sc, mfc=col, mec=col, ecolor=col,
-                        elinewidth=0.85 * sc, capsize=0, zorder=4)
+                        fmt="o", ms=4.2 * sc, mfc=col, mec="k", mew=0.6 * sc,
+                        ecolor="k", elinewidth=0.9 * sc, capsize=0, zorder=5)
+        # Matched-pairs channels whose 95% CI excludes 0: a dark triangle at the
+        # bottom edge (their point estimates can fall outside ylim).
+        mx = m[(m["ci_low_pct_yr"] > 0) | (m["ci_high_pct_yr"] < 0)]
+        y0 = (ylim[0] if ylim else ax.get_ylim()[0]) + 0.18
+        ax.plot(mx["wavelength"], np.full(len(mx), y0), "^", ms=4.5 * sc, color="0.25",
+                mec="k", mew=0.3 * sc, zorder=6, clip_on=False)
         ax.axhline(0, color="k", lw=0.7, zorder=2)
         ax.set_ylabel(ylab, fontsize=8 * sc)
         if ylim:
@@ -1240,20 +1248,24 @@ def emit_drift_spectrum_overlay(mp, brdf, *, fig_w=6.5, fig_h=4.8, ylim=(-3.0, 3
         ax.tick_params(labelsize=7 * sc)
         ax.text(0.006, 0.95, letter, transform=ax.transAxes, va="top", ha="left",
                 fontsize=12, fontweight="bold", fontfamily="Arial", zorder=6)
-        # legend in a white box near the top, ~25% in from the left to clear the data.
-        ax.legend(handles=[
+        leg = ax.legend(handles=[
             Line2D([0], [0], marker="o", mfc="white", mec=col, color=col,
-                   ms=4 * sc, lw=0.8 * sc, label="BRDF, not significant"),
-            Line2D([0], [0], marker="o", mfc=col, mec=col, color=col,
-                   ms=4 * sc, lw=1.1 * sc, label="BRDF, 95% CI excludes 0"),
-            Patch(facecolor="0.78", alpha=0.4, label="Matched pairs, 95% CI")],
-            fontsize=5.6 * sc, framealpha=1.0, facecolor="white", edgecolor="0.6",
-            handletextpad=0.5, labelspacing=0.3, borderpad=0.5, **legkw)
+                   ms=4 * sc, mew=0.9 * sc, lw=0.9 * sc),
+            Line2D([0], [0], marker="o", mfc=col, mec="k", color="k",
+                   ms=5 * sc, lw=0.9 * sc),
+            Patch(facecolor="0.78", alpha=0.4),
+            Line2D([0], [0], marker="^", ls="", color="0.25", mec="k", ms=4.5 * sc)],
+            labels=["BRDF, 95% CI includes 0", "BRDF, 95% CI excludes 0",
+                    "Matched pairs, 95% CI", "Matched pairs, 95% CI excludes 0"],
+            fontsize=5.6 * sc, frameon=True, framealpha=0.85, facecolor="white",
+            edgecolor="0.6", fancybox=False, handletextpad=0.4, labelspacing=0.25,
+            borderpad=0.2, handlelength=1.6, borderaxespad=0.2, **legkw)
+        leg.get_frame().set_linewidth(0.4)
 
     panel(ax_a, "rad", f"EMIT TOA radiance drift,\n$\\gamma$ ({U})", "a)",
-          dict(loc="lower left"))
+          dict(loc="upper left", bbox_to_anchor=(0.555, 0.995)))
     panel(ax_b, "rfl", f"EMIT surface reflectance drift,\n$\\gamma$ ({U})", "b)",
-          dict(loc="upper left", bbox_to_anchor=(0.25, 0.98)))
+          dict(loc="upper left", bbox_to_anchor=(0.17, 0.985)))
     ax_b.set_xlabel("Wavelength (nm)", fontsize=8 * sc)
     plt.setp(ax_a.get_xticklabels(), visible=False)
     return fig
