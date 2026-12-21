@@ -187,7 +187,7 @@ The OLI-2 relative spectral response used for the band comparison lives in `data
 
 ## Provenance
 
-Every data-product write also emits a sidecar `<output>.json` recording the UTC timestamp, git commit / branch / dirty flag, script name, Python + key package versions, and the exact `run_config` used. A CSV on disk can't tell you how it was made; its sidecar can — so every result is traceable to an exact code state. Sidecars live beside the (gitignored) data and travel with it when the data are deposited (Dryad).
+Every data-product write also emits a sidecar `<output>.json` recording the UTC timestamp, git commit / branch / dirty flag, script name, Python + key package versions, and the exact `run_config` used. A CSV on disk can't tell you how it was made; its sidecar can — so every result is traceable to an exact code state. Sidecars live beside the (gitignored) data; they are not included in the Dryad deposit.
 
 ## Data products
 
@@ -202,7 +202,7 @@ This GitHub repository holds **code only** — the contents of `data/` and `figu
 
 Not deposited (regenerable and bulky): the raw **pixel cubes** and the per-scene **QC snapshot PDFs**. A from-scratch rebuild re-streams/re-extracts those from Earthdata (EMIT) and the requester-pays `usgs-landsat` S3 (Landsat).
 
-To reproduce: create the env (Quick start), download the Dryad bundle into `data/`, then run the pipeline. From the shipped CSVs the figures rebuild directly (the drift / design tables are already QC-gated); a full rebuild from raw additionally needs the Earthdata / AWS credentials above.
+To reproduce: create the env (Quick start), unzip the Dryad archives into `data/`, then run the `drift`, `brdf`, `compare`, `figures`, and `appendix` stages, plus `scripts/run_landsat_brdf_drift_spectrum.py` and `scripts/run_landsat_brdf_robustness.py` for the OLI-2 drift. These run entirely from the deposited CSVs and need no credentials (the QC worksheets already carry the review verdicts). The `setup` and `extract` stages, and the extraction steps of the `landsat` stage, rebuild the per-scene summaries from the raw granules and need the Earthdata / AWS credentials above.
 
 ## Pixel-cube cache
 
