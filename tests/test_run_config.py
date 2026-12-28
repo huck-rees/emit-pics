@@ -123,8 +123,8 @@ def test_brdf_defaults_when_block_absent(tmp_path):
     assert cfg.brdf_target_wl == 858.0
     assert cfg.brdf_min_scenes == 4
     assert cfg.brdf_n_bootstrap == 1000
-    assert cfg.brdf_per_site_boot == 500
-    assert cfg.brdf_spectrum_n_boot == 300
+    assert cfg.brdf_per_site_boot == 1000
+    assert cfg.brdf_spectrum_n_boot == 1000
     assert cfg.brdf_gamma_cap == 500.0
 
 

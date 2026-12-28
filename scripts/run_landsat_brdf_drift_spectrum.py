@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from emit_pics import paths
+from emit_pics import paths, provenance
 from emit_pics.run_config import load_config
 from emit_pics.brdf_drift import resolve_roster
 from emit_pics.landsat_brdf import assemble_design_landsat, landsat_drift_spectrum
@@ -39,6 +39,7 @@ def main():
     out_csv = paths.ls_brdf_drift_spectrum()
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     spec.to_csv(out_csv, index=False)
+    provenance.write_sidecar(out_csv, cfg.as_dict())
 
     # --- print Landsat vs EMIT (nearest wavelength) side by side ---
     emit_path = paths.brdf_drift_spectrum()

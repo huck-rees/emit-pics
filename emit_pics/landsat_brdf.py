@@ -103,7 +103,7 @@ def assemble_design_landsat(roster, cfg):
     return _stack_design(roster, load_one)
 
 
-def landsat_drift_spectrum(obs, *, n_boot=300, seed=0):
+def landsat_drift_spectrum(obs, *, n_boot=1000, seed=0):
     """Pooled shared-γ at every OLI-2 band — the Landsat analog of the EMIT drift spectrum.
 
     Builds the scenes×7 median-TOA matrix (:func:`emit_pics.brdf_drift.channel_matrix`)
@@ -139,7 +139,7 @@ def landsat_drift_spectrum(obs, *, n_boot=300, seed=0):
     return pd.DataFrame(rows)
 
 
-def landsat_persite_drift_spectrum(obs, *, n_boot=300, seed=0):
+def landsat_persite_drift_spectrum(obs, *, n_boot=1000, seed=0):
     """Per-PICS standalone gamma at every OLI-2 band (each site fit on its own).
 
     The per-site analog of :func:`landsat_drift_spectrum`: instead of one pooled

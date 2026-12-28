@@ -80,8 +80,8 @@ class RunConfig:
     brdf_single_channel_wl: float = None
     brdf_min_scenes: int = 4
     brdf_n_bootstrap: int = 1000
-    brdf_per_site_boot: int = 500
-    brdf_spectrum_n_boot: int = 300
+    brdf_per_site_boot: int = 1000
+    brdf_spectrum_n_boot: int = 1000
     brdf_gamma_cap: float = 500.0
     # --- extraction ---
     cache_pixels: bool = True
@@ -180,8 +180,8 @@ def load_config(path=None) -> RunConfig:
         brdf_single_channel_wl=brdf_single_channel_wl,
         brdf_min_scenes=int(brdf.get("min_scenes", 4)),
         brdf_n_bootstrap=int(brdf.get("n_bootstrap", 1000)),
-        brdf_per_site_boot=int(brdf.get("per_site_boot", 500)),
-        brdf_spectrum_n_boot=int(brdf.get("spectrum_n_boot", 300)),
+        brdf_per_site_boot=int(brdf.get("per_site_boot", 1000)),
+        brdf_spectrum_n_boot=int(brdf.get("spectrum_n_boot", 1000)),
         brdf_gamma_cap=float(brdf.get("gamma_cap", 500.0)),
         cache_pixels=bool(extract.get("cache_pixels", True)),
         want_obs=bool(extract.get("want_obs", True)),

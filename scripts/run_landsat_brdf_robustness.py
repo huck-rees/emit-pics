@@ -27,16 +27,17 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-from emit_pics import paths
+from emit_pics import paths, provenance
 from emit_pics.run_config import load_config
 from emit_pics.brdf_drift import (
-    resolve_roster, channel_matrix, channel_gamma,
-    boot_site_gamma, consistency_check,
+    resolve_roster, channel_matrix, consistency_check,
 )
 from emit_pics.brdf_loo import (
     leave_one_out_drift_spectra, combo_summary, abbrev_site,
 )
-from emit_pics.landsat_brdf import assemble_design_landsat, landsat_persite_drift_spectrum
+from emit_pics.landsat_brdf import (
+    assemble_design_landsat, landsat_drift_spectrum, landsat_persite_drift_spectrum,
+)
 from emit_pics.landsat_cube_extract import OLI2_BANDS
 
 PRODUCT = "toa"
@@ -53,7 +54,6 @@ def main():
     wlgrid = np.array([b["center_nm"] for b in bands], float)
     fit_bands = np.arange(len(wlgrid))
     M = channel_matrix(obs, PRODUCT, len(wlgrid))          # scenes x 7
-    sites = sorted(obs["site"].unique())
     out_dir = paths.LS_BRDF_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_dir = paths.FIGURES / "landsat"
@@ -62,33 +62,30 @@ def main():
     # ================= 1. PER-SITE CONSISTENCY (target band) =================
     bidx = int(np.abs(wlgrid - cfg.brdf_target_wl).argmin())
     wl_used = float(wlgrid[bidx])
-    g_all = obs["g"].to_numpy(float)
-    t_all = obs["t"].to_numpy(float)
-    site_all = obs["site"].to_numpy()
-
-    rows = []
-    for i, s in enumerate(sites):
-        m = site_all == s
-        gam, (lo, hi) = boot_site_gamma(g_all[m], t_all[m], M[m, bidx],
-                                        n_boot=cfg.brdf_per_site_boot,
-                                        seed=cfg.drift_seed + i)
-        rows.append({"product": PRODUCT, "site": s, "n": int(m.sum()),
-                     "gamma_pct_yr": 100 * gam, "ci_lo": 100 * lo, "ci_hi": 100 * hi})
-    persite = pd.DataFrame(rows)
-    # Pooled shared-gamma at the same band (reference line).
-    pg, (plo, phi), pp, pn = channel_gamma(M[:, bidx], g_all, t_all, site_all,
-                                           cfg.brdf_per_site_boot,
-                                           np.random.default_rng(cfg.drift_seed))
-    verdict = consistency_check(persite)
-
-    persite_csv = out_dir / f"landsat_persite_gamma_{wl_used:.0f}nm.csv"
-    persite.to_csv(persite_csv, index=False)
-
-    # Per-site standalone gamma SPECTRUM (all 7 bands) for the publication figure.
+    # One bootstrap per quantity: the target-band tables below are slices of the
+    # all-band spectra, so the 865 nm values always match the publication figure.
     persite_spec = landsat_persite_drift_spectrum(
         obs, n_boot=cfg.brdf_per_site_boot, seed=cfg.drift_seed)
     persite_spec_csv = out_dir / "landsat_persite_drift_spectrum.csv"
     persite_spec.to_csv(persite_spec_csv, index=False)
+    provenance.write_sidecar(persite_spec_csv, cfg.as_dict())
+
+    persite = (persite_spec[persite_spec["band_index"] == bidx]
+               .rename(columns={"ci_lo_pct_yr": "ci_lo", "ci_hi_pct_yr": "ci_hi"})
+               .assign(product=PRODUCT)
+               [["product", "site", "n", "gamma_pct_yr", "ci_lo", "ci_hi"]]
+               .reset_index(drop=True))
+    verdict = consistency_check(persite)
+    persite_csv = out_dir / f"landsat_persite_gamma_{wl_used:.0f}nm.csv"
+    persite.to_csv(persite_csv, index=False)
+    provenance.write_sidecar(persite_csv, cfg.as_dict())
+
+    # Pooled shared-gamma at the same band (reference line): same call and seed as
+    # run_landsat_brdf_drift_spectrum.py, so it equals landsat_brdf_drift_spectrum.csv.
+    pooled = landsat_drift_spectrum(obs, n_boot=cfg.brdf_spectrum_n_boot,
+                                    seed=cfg.drift_seed).iloc[bidx]
+    pg, pn = pooled["gamma_pct_yr"] / 100, int(pooled["n"])
+    plo, phi = pooled["ci_lo_pct_yr"] / 100, pooled["ci_hi_pct_yr"] / 100
 
     print(f"=== Per-site standalone gamma @ {wl_used:.0f} nm (TOA) ===")
     for _, r in persite.iterrows():
@@ -129,6 +126,7 @@ def main():
         alpha=cfg.alpha, seed=cfg.drift_seed)
     loo_csv = out_dir / "landsat_loo_drift_spectrum.csv"
     loo.to_csv(loo_csv, index=False)
+    provenance.write_sidecar(loo_csv, cfg.as_dict())
     summ = combo_summary(loo)
 
     print(f"\n=== Leave-one-out (drop 1 PICS, pool remaining 4) ===")
