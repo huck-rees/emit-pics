@@ -100,7 +100,7 @@ def drift_spectrum(df, *, size="double", aspect=0.60, sig_col="sig_raw",
 
 
 def patch_size_drift_spectrum(cmp, *, window=11, tag10="10km", tag20="20km",
-                              size="double", aspect=0.62, ylim=(-3.0, 3.0),
+                              fig_w=6.5, fig_h=4.0, ylim=(-3.0, 3.0),
                               colors=None):
     """Publication 10 km vs 20 km BRDF drift-spectrum comparison (rad top / rfl bottom).
 
@@ -131,8 +131,8 @@ def patch_size_drift_spectrum(cmp, *, window=11, tag10="10km", tag20="20km",
         Rolling-median smoothing window (channels); matches the diagnostic figure.
     tag10, tag20 : str
         Column suffixes / legend labels of the two configs (``"10km"``/``"20km"``).
-    size, aspect : str, float
-        Theme width class and height/width.
+    fig_w, fig_h : float
+        Figure size in inches.
     ylim : tuple or None
         Fixed y-limits (% yr$^{-1}$) for both panels (default +/-3).
     colors : dict or None
@@ -142,11 +142,12 @@ def patch_size_drift_spectrum(cmp, *, window=11, tag10="10km", tag20="20km",
     sc = style.scale()
     colors = colors or {tag10: "#0072B2", tag20: "#E69F00"}
 
-    fig, axes = plt.subplots(2, 1, figsize=style.figsize(size, aspect),
+    fig, axes = plt.subplots(2, 1, figsize=(fig_w, fig_h),
                              sharex=True, layout="constrained")
-    for ax, prod, ylab in zip(
+    for ax, prod, ylab, letter in zip(
             axes, ("rad", "rfl"),
-            ("Radiance drift (% yr$^{-1}$)", "Reflectance drift (% yr$^{-1}$)")):
+            ("Radiance drift (% yr$^{-1}$)", "Reflectance drift (% yr$^{-1}$)"),
+            ("a)", "b)")):
         d = cmp[cmp["product"] == prod].sort_values("wavelength")
         wl = d["wavelength"].to_numpy(float)
         segs = spectrum_segments(wl)   # break at the omitted water-vapor gaps
@@ -171,6 +172,8 @@ def patch_size_drift_spectrum(cmp, *, window=11, tag10="10km", tag20="20km",
                 labeled = True
         ax.axhline(0.0, color="k", lw=0.6 * sc, zorder=1)
         ax.set_ylabel(ylab)
+        ax.text(-0.058, 1.0, letter, transform=ax.transAxes, va="top", ha="right",
+                fontsize=12, fontweight="bold", fontfamily="Arial")
         if ylim is not None:
             ax.set_ylim(*ylim)
 
