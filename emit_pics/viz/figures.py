@@ -410,6 +410,105 @@ def loo_gamma_overlay(df, *, size="double", aspect=0.75, ylim=(-2.5, 2.5),
     return fig
 
 
+def influence_spectra(spectra, reference, *, fig_w=6.5, fig_h=4.8, ylim=(-2.5, 2.5)):
+    """Leave-one-out or leave-two-out spectra over the all-site 95% CI (Appendix B).
+
+    ``spectra`` is one analysis' rows of ``brdf_influence/channel_spectra.csv``;
+    ``reference`` the main-text drift table at the same channels, whose 95% CI is shaded.
+    Markers only, so nothing is interpolated across the excluded channels.
+    """
+    from matplotlib.patches import Patch
+    from emit_pics.patch_size_sensitivity import spectrum_segments
+    sc = style.scale()
+    combos = sorted(spectra["kept"].unique())
+    styles = style.site_styles(combos)
+
+    fig, axes = plt.subplots(2, 1, figsize=(fig_w, fig_h), sharex=True)
+    fig.subplots_adjust(left=0.12, right=0.98, top=0.975, bottom=0.10, hspace=0.10)
+    for ax, prod, name, letter in zip(axes, ("rad", "rfl"),
+                                      ("TOA radiance", "surface reflectance"), ("a)", "b)")):
+        r = reference[reference["product"] == prod].sort_values("wavelength")
+        wl = r["wavelength"].to_numpy(float)
+        for seg in spectrum_segments(wl, gap_factor=1.5):
+            ax.fill_between(wl[seg], r["ci_lo_pct_yr"].to_numpy(float)[seg],
+                            r["ci_hi_pct_yr"].to_numpy(float)[seg],
+                            color="0.78", alpha=0.5, lw=0, zorder=1)
+        for c in combos:
+            d = spectra[(spectra["product"] == prod) & (spectra["kept"] == c)]
+            ax.scatter(d["wavelength"], d["gamma_pct_yr"], s=7 * sc, edgecolors="none",
+                       alpha=0.8, zorder=3, **styles[c])
+        ax.axhline(0, color="k", lw=0.7, zorder=2)
+        ax.set_ylim(*ylim)
+        ax.set_ylabel(f"EMIT {name} drift,\n$\\gamma$ (% yr$^{{-1}}$)", fontsize=8 * sc)
+        ax.tick_params(labelsize=7 * sc)
+        ax.text(0.006, 0.97, letter, transform=ax.transAxes, va="top", ha="left",
+                fontsize=12, fontweight="bold", fontfamily="Arial", zorder=6)
+    axes[1].set_xlabel("Wavelength (nm)", fontsize=8 * sc)
+    handles = [Line2D([0], [0], ls="none", ms=4 * sc, mec="none", label=c, **styles[c])
+               for c in combos]
+    handles.append(Patch(facecolor="0.78", alpha=0.5, label="Four-site fit, 95% CI"))
+    leg = axes[0].legend(handles=handles, title="PICS retained", loc="upper left",
+                         bbox_to_anchor=(0.60, 1.0), ncol=2, fontsize=6 * sc,
+                         title_fontsize=6 * sc, frameon=True, framealpha=0.85,
+                         edgecolor="0.6", fancybox=False, handletextpad=0.4,
+                         labelspacing=0.3, columnspacing=1.0, borderpad=0.3)
+    leg.get_frame().set_linewidth(0.4)
+    return fig
+
+
+def influence_band_shifts(shifts, *, fig_w=6.5, fig_h=4.6):
+    """Shift in band-mean drift when one or two PICS are withheld (Appendix B).
+
+    Rows are configurations, columns are bands, for radiance (top) and reflectance
+    (bottom). Dot and whisker: shift from the four-site fit and its paired-bootstrap 95%
+    CI. Shading: one standard error of the four-site estimate either side of zero.
+    ``shifts`` is ``brdf_influence/band_shifts.csv``.
+    """
+    from matplotlib.patches import Patch
+    sc = style.scale()
+    red = shifts[shifts["analysis"] != "all"]
+    bands = list(pd.unique(red["band"]))
+    order = red.drop_duplicates(["analysis", "dropped"])
+    labels = [(a, d) for a, d in zip(order["analysis"], order["dropped"])]
+    n1 = sum(a == "LOO" for a, _ in labels)
+    y = {k: i + (0.6 if i >= n1 else 0.0) for i, k in enumerate(labels)}   # gap LOO | LTO
+    lim = 1.05 * float(red[["shift_ci_lo", "shift_ci_hi"]].abs().to_numpy().max())
+
+    fig, axes = plt.subplots(2, len(bands), figsize=(fig_w, fig_h), sharex=True, sharey=True)
+    fig.subplots_adjust(left=0.115, right=0.985, top=0.94, bottom=0.155, wspace=0.08, hspace=0.12)
+    for i, (prod, name) in enumerate((("rad", "TOA radiance"), ("rfl", "Surface reflectance"))):
+        col = style.PRODUCT_STYLE[prod]["color"]
+        for j, band in enumerate(bands):
+            ax = axes[i, j]
+            d = shifts[(shifts["product"] == prod) & (shifts["band"] == band)]
+            se = float(d.loc[d["analysis"] == "all", "se_pct_yr"].iloc[0])
+            ax.axvspan(-se, se, color="0.88", lw=0, zorder=0)
+            ax.axvline(0, color="k", lw=0.7, ls="--", zorder=1)
+            for r in d[d["analysis"] != "all"].itertuples():
+                ax.errorbar(r.shift_pct_yr, y[(r.analysis, r.dropped)],
+                            xerr=[[r.shift_pct_yr - r.shift_ci_lo], [r.shift_ci_hi - r.shift_pct_yr]],
+                            fmt="o", ms=3.6 * sc, color=col, ecolor=col, elinewidth=0.9 * sc,
+                            capsize=1.8 * sc, mec="white", mew=0.3 * sc, zorder=3)
+            ax.set_xlim(-lim, lim)
+            ax.set_yticks(list(y.values()))
+            ax.set_yticklabels([d_ for _, d_ in labels])
+            ax.set_ylim(max(y.values()) + 0.6, -1.3)
+            ax.tick_params(labelsize=7 * sc)
+            ax.text(0.02, 0.985, f"{chr(ord('a') + i * len(bands) + j)})", transform=ax.transAxes,
+                    va="top", ha="left", fontsize=12, fontweight="bold", fontfamily="Arial")
+            if i == 0:
+                ax.set_title({"visible": "Visible"}.get(band, band[0].upper() + band[1:]),
+                             fontsize=8 * sc, pad=3 * sc)
+        axes[i, 0].set_ylabel(f"{name}\nPICS withheld", fontsize=8 * sc)
+    fig.supxlabel("Shift in band-mean drift from the four-site fit (% yr$^{-1}$)",
+                  fontsize=8 * sc, y=0.065)
+    fig.legend(handles=[Line2D([0], [0], marker="o", color="0.35", ms=4 * sc, lw=0.9 * sc,
+                               label="Shift, 95% CI"),
+                        Patch(facecolor="0.88", label="$\\pm$1 SE of the four-site estimate")],
+               loc="lower center", ncol=2, fontsize=7 * sc, bbox_to_anchor=(0.55, -0.005))
+    return fig
+
+
 def _norm_site(s):
     """Normalize a site id for matching (case/space/underscore-insensitive)."""
     return str(s).strip().lower().replace(" ", "_")

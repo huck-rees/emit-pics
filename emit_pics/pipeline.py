@@ -38,7 +38,7 @@ STEPS = {
                 "run_landsat_brdf_robustness.py"],
     "compare": ["run_emit_oli2_band_comparison.py"],
     "figures": ["run_publication_figures.py", "run_data_volume_table.py"],
-    "appendix": ["run_cos_sza_corr.py", "run_brdf_loo.py"],
+    "appendix": ["run_cos_sza_corr.py", "run_brdf_influence.py"],
 }
 
 

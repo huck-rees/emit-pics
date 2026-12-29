@@ -68,6 +68,7 @@ active label (`""` for the baseline) and rides along in every sidecar.
 | `data/brdf/brdf_joint_fit_{wl}nm.csv` | Joint pooled fit: per-site α/β + shared γ (BRDF step 10) |
 | `data/brdf/brdf_bootstrap_gamma_{wl}nm.csv` | Bootstrapped pooled shared γ + CI (BRDF step 10) |
 | `data/brdf/brdf_drift_spectrum.csv` | Pooled shared γ per EMIT channel (BRDF step 11) |
+| `data/brdf_influence/{band_shifts,pair_splits,channel_spectra,fit_report}.csv` | Leave-one/two-out site influence (Appendix B) |
 
 ---
 
@@ -329,3 +330,24 @@ drift spectrum (§8). Water-vapor bands are not fit (absent here, shaded in figu
 | `n` | int | Scenes fit at this channel. |
 | `sig_raw` | bool | `p_value ≤ alpha` (`drift.alpha`; per-channel, uncorrected). |
 | `unstable` | bool | Degenerate fit (near-zero baseline; \|γ\| or CI half-width > `brdf.gamma_cap`) — hidden from plot scale. |
+
+## 15. Site influence — `brdf_influence/*.csv`
+
+Leave-one-out (`LOO`) and leave-two-out (`LTO`) refits of the pooled fit, all on the
+same bootstrap draws (`brdf.spectrum_n_boot` resamples). Channels are the
+well-constrained set of §14 (95% CI narrower than 3 %/yr). Site codes: A3, A5, L1, L4.
+
+`band_shifts.csv`, one row per `(product × band × configuration)`:
+
+| Column | Type/unit | Meaning |
+| --- | --- | --- |
+| `band`, `n_channels` | text, int | `visible` 560–700, `NIR` 800–950, `far SWIR` 2050–2370 nm; channels averaged. |
+| `analysis`, `kept`, `dropped` | text | `all`, `LOO` or `LTO`; sites pooled; sites withheld. |
+| `gamma_pct_yr`, `ci_lo_pct_yr`, `ci_hi_pct_yr`, `se_pct_yr` | %/year | Band-mean drift, bootstrap 95% CI and SE. |
+| `shift_pct_yr`, `shift_ci_lo`, `shift_ci_hi` | %/year | Change from the all-site fit, with its paired 95% CI. |
+| `shift_over_se` | float | Shift divided by the all-site SE. |
+| `shift_excludes_zero` | bool | The shift's 95% CI excludes zero. |
+
+`pair_splits.csv` holds the band-mean difference (and 95% CI) between two pairs of sites
+that share no scenes. `channel_spectra.csv` holds per-channel γ and 95% CI for every
+configuration. `fit_report.csv` holds scene counts and failed fits.

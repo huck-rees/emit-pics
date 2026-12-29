@@ -91,7 +91,7 @@ Every stage operates on all patches of `patch_size` (the batched runners) and on
 | `landsat` | `cube_extract` → `qc_products` → `brdf_drift_spectrum` → `robustness` | OLI-2 control; AWS; then **review the Landsat QC**. |
 | `compare` | `emit_oli2_band_comparison` | EMIT vs OLI-2 at the seven bands. |
 | `figures` | `publication_figures` → `data_volume_table` | Main figures + Table 1. |
-| `appendix` | `cos_sza_corr` → `brdf_loo` | cos(SZA)–time check (reported in text, no figure); leave-one/two-out (Appendix B). |
+| `appendix` | `cos_sza_corr` → `brdf_influence` | cos(SZA)–time check (reported in text, no figure); leave-one/two-out site influence (Appendix B). |
 | `all` | every stage above, in order | Stops at the manual QC gate until the worksheets are reviewed. |
 
 Each step is an isolated subprocess that reads `run_config.yaml` itself, so a failure stops the pipeline with that step's own message. The patch-size sensitivity (Appendix A) needs a separate 20 km run — set 20 km patches + `brdf.label: 20km`, re-run `extract` → `brdf`, then `run_patch_size_sensitivity.py` — so it is not part of `appendix`.
@@ -121,7 +121,8 @@ The per-patch `run_single_patch_*.py` scripts remain for one-off single-patch in
 | `PICS_allpatches_aggregate_pairs` | **Option A** — collapse each acquisition pair's spatial-replicate patches to one median ΔR per channel, removing pseudo-replication before the fit. |
 | `matched_pairs_drift_analysis` / `matched_pairs_bootstrap` | Cross-PICS drift: per-channel Theil–Sen slope of ΔR vs Δt with a PICS-stratified matched-pairs bootstrap CI (shared plumbing + figure in the former, the estimator in the latter). |
 | `brdf_drift` | Pooled multi-site quasi-BRDF drift: per-site + joint `(α+β·cosθ)(1+γt)` fits, bootstraps, the shared-drift consistency check, and the design-table assembly. |
-| `brdf_loo` | Leave-one-out and leave-two-out refits of the pooled BRDF drift (Appendix B). |
+| `brdf_influence` | Site-influence test (Appendix B): leave-one-out and leave-two-out refits of the pooled BRDF drift, with a paired bootstrap CI on each shift from the four-site fit. |
+| `brdf_loo` | Per-channel leave-one-out spectra; used for the OLI-2 invariance check. |
 | `patch_size_sensitivity` | Compare the BRDF drift spectrum across patch sizes (Appendix A). |
 | `cos_sza_corr` | cos(SZA)-vs-time collinearity check (table + figure) for the BRDF design. |
 | `landsat_cube_extract` | Landsat 9 OLI-2 TOA extraction over a patch (STAC + windowed `rasterio` COG reads); the Landsat analog of the EMIT cube extract. |

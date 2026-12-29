@@ -14,7 +14,7 @@ Stages (run in this order):
               (OLI-2 control; AWS; -> mark the Landsat QC worksheets reviewed)
     compare   emit_oli2_band_comparison               (EMIT vs OLI-2, 7 bands)
     figures   publication_figures + data_volume_table
-    appendix  cos_sza_corr + brdf_loo
+    appendix  cos_sza_corr + brdf_influence
     all       every stage above, in order
 
 Every stage operates on all patches of cfg.patch_size and on the run_config
