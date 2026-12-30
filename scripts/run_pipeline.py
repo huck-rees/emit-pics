@@ -11,6 +11,7 @@ Stages (run in this order):
     drift     matched_pairs_drift_analysis            (cross-PICS)
     brdf      assemble + single_channel + drift_spectrum   (pooled multi-site)
     landsat   cube_extract + qc_products + brdf_drift_spectrum + robustness
+              + brdf_influence
               (OLI-2 control; AWS; -> mark the Landsat QC worksheets reviewed)
     compare   emit_oli2_band_comparison               (EMIT vs OLI-2, 7 bands)
     figures   publication_figures + data_volume_table

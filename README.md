@@ -88,7 +88,7 @@ Every stage operates on all patches of `patch_size` (the batched runners) and on
 | `analyze` | `id_matched_pairs` → `delta_calculations` → `aggregate_pairs` | Local; QC-gated. |
 | `drift` | `matched_pairs_drift_analysis` | Local; cross-PICS matched-pairs drift. |
 | `brdf` | `brdf_assemble` → `brdf_single_channel` → `brdf_drift_spectrum` | Local; pooled multi-site. |
-| `landsat` | `cube_extract` → `qc_products` → `brdf_drift_spectrum` → `robustness` | OLI-2 control; AWS; then **review the Landsat QC**. |
+| `landsat` | `cube_extract` → `qc_products` → `brdf_drift_spectrum` → `robustness` → `brdf_influence` | OLI-2 control; AWS; then **review the Landsat QC**. |
 | `compare` | `emit_oli2_band_comparison` | EMIT vs OLI-2 at the seven bands. |
 | `figures` | `publication_figures` → `data_volume_table` | Main figures + Table 1. |
 | `appendix` | `cos_sza_corr` → `brdf_influence` | cos(SZA)–time check (reported in text, no figure); leave-one/two-out site influence (Appendix B). |
@@ -181,6 +181,7 @@ python scripts/run_landsat_qc_products.py           # per-scene QC worksheet + P
 python scripts/run_landsat_qc_review.py             # manual keep/remove (opt-out gate)
 python scripts/run_landsat_brdf_drift_spectrum.py   # per-band OLI-2 drift
 python scripts/run_landsat_brdf_robustness.py       # per-site + leave-one-out invariance
+python scripts/run_landsat_brdf_influence.py        # paired-bootstrap shift from dropping each site
 python scripts/run_emit_oli2_band_comparison.py     # EMIT vs OLI-2 at the seven bands
 ```
 
@@ -203,7 +204,7 @@ This GitHub repository holds **code only** — the contents of `data/` and `figu
 
 Not deposited (regenerable and bulky): the raw **pixel cubes** and the per-scene **QC snapshot PDFs**. A from-scratch rebuild re-streams/re-extracts those from Earthdata (EMIT) and the requester-pays `usgs-landsat` S3 (Landsat).
 
-To reproduce: create the env (Quick start), unzip the Dryad archives into `data/`, then run the `drift`, `brdf`, `compare`, `figures`, and `appendix` stages, plus `scripts/run_landsat_brdf_drift_spectrum.py` and `scripts/run_landsat_brdf_robustness.py` for the OLI-2 drift. These run entirely from the deposited CSVs and need no credentials (the QC worksheets already carry the review verdicts). The `setup` and `extract` stages, and the extraction steps of the `landsat` stage, rebuild the per-scene summaries from the raw granules and need the Earthdata / AWS credentials above.
+To reproduce: create the env (Quick start), unzip the Dryad archives into `data/`, then run the `drift`, `brdf`, `compare`, `figures`, and `appendix` stages, plus `scripts/run_landsat_brdf_drift_spectrum.py`, `scripts/run_landsat_brdf_robustness.py` and `scripts/run_landsat_brdf_influence.py` for the OLI-2 drift. These run entirely from the deposited CSVs and need no credentials (the QC worksheets already carry the review verdicts). The `setup` and `extract` stages, and the extraction steps of the `landsat` stage, rebuild the per-scene summaries from the raw granules and need the Earthdata / AWS credentials above.
 
 ## Pixel-cube cache
 

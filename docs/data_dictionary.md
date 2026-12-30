@@ -69,6 +69,7 @@ active label (`""` for the baseline) and rides along in every sidecar.
 | `data/brdf/brdf_bootstrap_gamma_{wl}nm.csv` | Bootstrapped pooled shared γ + CI (BRDF step 10) |
 | `data/brdf/brdf_drift_spectrum.csv` | Pooled shared γ per EMIT channel (BRDF step 11) |
 | `data/brdf_influence/{band_shifts,pair_splits,channel_spectra,fit_report}.csv` | Leave-one/two-out site influence (Appendix B) |
+| `data/landsat/brdf/landsat_loo_shifts.csv` | OLI-2 leave-one-out drift shifts per band; columns as `band_shifts.csv` (§15), with `wavelength` in place of `band` and no `n_channels` |
 
 ---
 
