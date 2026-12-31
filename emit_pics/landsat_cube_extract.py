@@ -32,7 +32,7 @@ Design choices:
 Access is via STAC + windowed ``rasterio`` reads (no full-tile downloads). TOA
 (collection ``landsat-c2l1`` on the USGS LandsatLook STAC) lives in the
 requester-pays ``usgs-landsat`` S3 bucket, so a run needs AWS credentials in the
-boto3 default chain (see ``notebooks/landsat9_single_scene_extract.ipynb``).
+boto3 default chain.
 
 This module is pure library: no printing, no ``sys.exit`` — the runner
 (``scripts/run_landsat_cube_extract.py``) owns I/O and messaging.

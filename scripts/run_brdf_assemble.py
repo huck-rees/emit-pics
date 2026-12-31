@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 """Assemble the pooled multi-site design table for the BRDF drift analysis.
 
-First stage of the quasi-BRDF pooled-drift workflow (port of
-``notebooks/BRDF_drift_workflow_allPICS.ipynb``, sections 1-3 + 4a). Every PICS in
+First stage of the quasi-BRDF pooled-drift workflow. Every PICS in
 the ``brdf.site_patches`` roster contributes ONE representative patch (one patch =
 one "site"). This script:
 

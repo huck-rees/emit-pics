@@ -1,7 +1,6 @@
 """Quasi-BRDF pooled multi-site drift — the model, the fits, the bootstraps.
 
-Port of ``notebooks/BRDF_drift_workflow_allPICS.ipynb`` into the library. Every
-PICS contributes **one representative patch = one "site"**; all sites share a
+Every PICS contributes **one representative patch = one "site"**; all sites share a
 **single drift rate** ``gamma`` while each keeps its own brightness/BRDF terms.
 For ``S`` sites the state vector is ``2S + 1``::
 

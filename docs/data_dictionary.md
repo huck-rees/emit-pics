@@ -69,6 +69,13 @@ active label (`""` for the baseline) and rides along in every sidecar.
 | `data/brdf/brdf_bootstrap_gamma_{wl}nm.csv` | Bootstrapped pooled shared γ + CI (BRDF step 10) |
 | `data/brdf/brdf_drift_spectrum.csv` | Pooled shared γ per EMIT channel (BRDF step 11) |
 | `data/brdf_influence/{band_shifts,pair_splits,channel_spectra,fit_report}.csv` | Leave-one/two-out site influence (Appendix B) |
+| `data/table1_data_volume.csv` | Data volume per site, manuscript Table 1 (§16) |
+| `data/emit_oli2_compare/band_drift_comparison.csv` | EMIT vs OLI-2 drift in the seven OLI-2 bands (§17) |
+| `data/cos_sza_corr/cos_sza_time_corr.csv`, `cos_sza_time_corr_landsat.csv` | cos(SZA)–time correlation per site, EMIT and OLI-2 (§18) |
+| `data/20_km_patch_sensitivity/*.csv` | 20 km vs 10 km patches, Appendix A (§19) |
+| `data/landsat/{toa,geometry,qc}/` | OLI-2 per-scene TOA statistics, geometry, and QC worksheets (§20) |
+| `data/landsat/brdf/*.csv` | OLI-2 drift: pooled, per-site, and leave-one-out (§20) |
+| `data/landsat/oli2_rsr/L9_OLI2_RSR_tidy.csv` | OLI-2 relative spectral response (§20) |
 | `data/landsat/brdf/landsat_loo_shifts.csv` | OLI-2 leave-one-out drift shifts per band; columns as `band_shifts.csv` (§15), with `wavelength` in place of `band` and no `n_channels` |
 
 ---
@@ -329,7 +336,7 @@ drift spectrum (§8). Water-vapor bands are not fit (absent here, shaded in figu
 | `ci_lo_pct_yr`, `ci_hi_pct_yr` | %/year | Bootstrap 95% CI (`brdf.spectrum_n_boot` resamples). |
 | `p_value` | float | Two-sided bootstrap p (γ ≠ 0). |
 | `n` | int | Scenes fit at this channel. |
-| `sig_raw` | bool | `p_value ≤ alpha` (`drift.alpha`; per-channel, uncorrected). |
+| `sig_raw` | bool | Bootstrap 95% CI excludes 0 (per-channel, uncorrected). |
 | `unstable` | bool | Degenerate fit (near-zero baseline; \|γ\| or CI half-width > `brdf.gamma_cap`) — hidden from plot scale. |
 
 ## 15. Site influence — `brdf_influence/*.csv`
@@ -352,3 +359,55 @@ well-constrained set of §14 (95% CI narrower than 3 %/yr). Site codes: A3, A5, 
 `pair_splits.csv` holds the band-mean difference (and 95% CI) between two pairs of sites
 that share no scenes. `channel_spectra.csv` holds per-channel γ and 95% CI for every
 configuration. `fit_report.csv` holds scene counts and failed fits.
+
+## 16. Data volume — `table1_data_volume.csv`
+
+| Column | Type/unit | Meaning |
+| --- | --- | --- |
+| `site` | text | Canonical PICS token. |
+| `oli2_scenes` | int | OLI-2 scenes kept after QC at the site's BRDF patch. |
+| `emit_total_scenes` | int | Unique EMIT acquisitions over the site (any patch), **before** QC. |
+| `matched_pairs` | int | Unique matched acquisition pairs. |
+| `brdf_scenes` | int | EMIT scenes kept after QC at the site's BRDF patch. |
+
+## 17. EMIT vs OLI-2 — `band_drift_comparison.csv`
+
+One row per `(OLI-2 band × series)`. EMIT channels are averaged into each band with the
+OLI-2 relative spectral response, using well-constrained channels only.
+
+| Column | Type/unit | Meaning |
+| --- | --- | --- |
+| `band`, `band_n`, `center_nm` | text, int, nm | OLI-2 band name, number, and center wavelength. |
+| `series` | text | `landsat`, `emit_rad`, or `emit_rfl`. |
+| `n_scenes` | int | Scenes in the fit. |
+| `n_inband`, `n_used` | int | EMIT channels inside the band, and those that are well constrained. |
+| `gamma_pct_yr`, `ci_lo_pct_yr`, `ci_hi_pct_yr` | %/year | Drift rate and bootstrap 95% CI (`brdf.n_bootstrap` resamples); blank if no channel is usable. |
+
+## 18. Geometry–time correlation — `cos_sza_time_corr.csv`, `cos_sza_time_corr_landsat.csv`
+
+| Column | Type/unit | Meaning |
+| --- | --- | --- |
+| `site`, `n` | text, int | PICS token and scene count. |
+| `spearman_rho`, `p_value` | float | Spearman rank correlation of cos(SZA) with time, and its p-value. |
+
+## 19. Patch-size sensitivity — `20_km_patch_sensitivity/*.csv`
+
+Columns are those of §14 (`drift_spectrum_comparison.csv`) and §10
+(`leverage_comparison.csv`), suffixed `_10km` or `_20km`. In addition:
+
+| Column | Type/unit | Meaning |
+| --- | --- | --- |
+| `ci_width_10km`, `ci_width_20km` | %/year | Width of the 95% CI. |
+| `gamma_diff_pct_yr` | %/year | 20 km minus 10 km drift rate. |
+| `stable_both`, `n_channels_stable_both` | bool, int | Fit not degenerate at either size; number of such channels. |
+| `median_ci_width_*`, `rms_`/`max_abs_`/`median_abs_gamma_diff_pct_yr`, `n_sig_*` | %/year, int | Summaries per product (`summary_diagnostics.csv`). |
+
+## 20. Landsat 9 OLI-2 — `landsat/`
+
+- `toa/{site}_{patch}_{ts}_perchannel_toa.csv` — as §3a, suffixed `_toa` (unitless TOA reflectance), one row per band.
+- `geometry/` and `qc/` — as §3b and the EMIT QC worksheets.
+- `brdf/landsat_brdf_drift_spectrum.csv` — as §14; all five candidate PICS pooled.
+- `brdf/landsat_persite_drift_spectrum.csv` — as §14 with a `site` column; each PICS fit alone.
+- `brdf/landsat_persite_gamma_{wl}nm.csv` — as §11, at the band nearest `brdf.target_wl`.
+- `brdf/landsat_loo_drift_spectrum.csv` — as §14, with `combo` (sites pooled) and `left_out`.
+- `oli2_rsr/L9_OLI2_RSR_tidy.csv` — `band`, `band_n`, `center_nm`, `wavelength_nm`, `rsr`, `rsr_std`.

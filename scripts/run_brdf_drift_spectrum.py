@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 """Pooled quasi-BRDF drift spectrum gamma(lambda) across every EMIT channel.
 
-Third and final stage of the BRDF workflow (port of
-``notebooks/BRDF_drift_workflow_allPICS.ipynb`` section 8). Repeats the pooled
+Third and final stage of the BRDF workflow. Repeats the pooled
 joint fit — per-site ``alpha``/``beta`` with one shared ``gamma`` — at **every**
 EMIT channel (water-vapor absorption bands excluded, for both products), and
 reports the shared-``gamma`` best estimate with its bootstrap 95% CI per

@@ -14,7 +14,9 @@ the cached per-scene per-channel CSVs (the same inputs as the BRDF workflow).
 
 Outputs
 -------
-* ``data/cos_sza_corr/cos_sza_time_corr.csv`` — per-site n, Spearman rho, p (+ sidecar).
+* ``data/cos_sza_corr/cos_sza_time_corr.csv`` — per-site n, Spearman rho, p
+  for EMIT (+ sidecar).
+* ``data/cos_sza_corr/cos_sza_time_corr_landsat.csv`` — the same for OLI-2.
 
 Set the roster in run_config.yaml (``brdf:`` block), then run::
 

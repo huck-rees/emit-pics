@@ -6,8 +6,7 @@ Note: the manuscript's single-channel figure (built by
 ``brdf.single_channel_wl`` when that is set (2204 nm), so its numbers come from a
 different channel than this script's ``target_wl`` (858 nm) outputs.
 
-Second stage of the BRDF workflow (port of
-``notebooks/BRDF_drift_workflow_allPICS.ipynb`` sections 4b, 5, 6, 7). Reads the
+Second stage of the BRDF workflow. Reads the
 pooled design table from ``run_brdf_assemble.py`` and, at the single channel
 nearest ``brdf.target_wl``:
 

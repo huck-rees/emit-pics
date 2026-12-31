@@ -2,19 +2,29 @@
 
 Assessing the radiometric temporal stability of NASA's EMIT imaging spectrometer over North African pseudo-invariant calibration sites (PICS).
 
-The method: over a PICS the surface is assumed stable, so for pairs of acquisitions matched in viewing/illumination geometry, any per-wavelength change in reflectance/radiance is a proxy for sensor drift. Pooling those changes across many acquisition pairs and sites and regressing them against the time gap gives a per-channel **drift rate** (%/year).
+This is the analysis code for:
+
+> Rees, H., Thompson, D. R., Eckert, R., Greenberg, E. B., and Green, R. O. *Radiometric Stability of the EMIT Imaging Spectrometer over North African Pseudo-Invariant Calibration Sites.*
+
+The data are deposited at Dryad: https://doi.org/10.5061/dryad.xd2547f02
+
+Over a stable surface, a systematic change in the measured signal points to the sensor. The code first uses Landsat 9 OLI-2 to test whether each PICS is stable over the study period, then estimates EMIT's per-channel **drift rate** (%/year) in top-of-atmosphere radiance (L1B) and surface reflectance (L2A) over the stable sites in two ways:
+
+- **BRDF fit** — a time-series model with per-site solar-geometry terms and one drift rate shared by all sites.
+- **Matched pairs** — the change between acquisitions with matching solar zenith angle, regressed against the time between them.
+
+Five PICS are processed (Libya 1, Libya 4, Algeria 3, Algeria 5, Mauritania 1). OLI-2 shows that Mauritania 1 is not stable, so it is excluded from both EMIT drift fits (`brdf.drift_exclude_sites`).
 
 ## Repository layout
 
 ```
 run_config.yaml   The ONE place to set the analysis target + knobs (edit this, then run)
 emit_pics/        Python package — pure function libraries + config/paths/pipeline/provenance
-config/           sites.yaml — PICS site definitions (bounding boxes + metadata)
+config/           sites.yaml (PICS site definitions) + earth_sun_distance.txt (ephemeris table)
 scripts/          Thin command-line runners (read run_config.yaml) + run_pipeline.py orchestrator
 data/             Pipeline inputs/outputs (contents gitignored; folder kept via .gitkeep)
 figures/          Generated figures (contents gitignored; folder kept via .gitkeep)
 docs/             Data dictionary
-notebooks/        Exploration and analysis notebooks
 tests/            Unit tests (pytest)
 ```
 
@@ -46,7 +56,7 @@ python scripts/run_pipeline.py extract    # stream pixels + build QC products (E
 python scripts/run_pipeline.py analyze    # matched pairs → per-wavelength deltas → aggregate
 python scripts/run_pipeline.py drift      # cross-PICS matched-pairs drift fit + figures
 python scripts/run_pipeline.py brdf       # pooled quasi-BRDF drift: assemble → single-channel → spectrum
-python scripts/run_pipeline.py landsat    # OLI-2 control: extract → QC → drift → robustness (AWS)
+python scripts/run_pipeline.py landsat    # OLI-2 control: extract → QC → drift → site invariance (AWS)
 python scripts/run_pipeline.py compare    # EMIT vs OLI-2 at the seven OLI-2 bands
 python scripts/run_pipeline.py figures    # publication figures + Table 1
 python scripts/run_pipeline.py appendix   # cos(SZA)–time check + leave-one/two-out
@@ -62,12 +72,12 @@ python scripts/run_pipeline.py appendix   # cos(SZA)–time check + leave-one/tw
 | --- | --- | --- |
 | *(top level)* | `site`, `patch`, `patch_size` | **Required.** Analysis target: PICS site, single-patch id (e.g. `10_7_1`), and patch-size token (e.g. `10`, km). |
 | `products` | `rad_short_name`, `rfl_short_name` | EMIT collection short-names (`EMITL1BRAD`, `EMITL2ARFL`). |
-| `matching` | `sza_tol`, `vza_tol`, `min_pair_days` | Matched-pair tolerances (degrees) on \|ΔSZA\| and \|ΔVZA\|, plus the minimum time separation (days) for a pair (`0` = off). |
+| `matching` | `sza_tol`, `vza_tol`, `min_pair_days` | Matched-pair tolerances (degrees) on \|ΔSZA\| and \|ΔVZA\|, plus the minimum time separation (days) for a pair (`0` = off). The study matches on SZA only (0.5°, ≥ 90 days); `vza_tol: 999` turns the VZA criterion off. |
 | `qc` | `require_review` | If true, downstream steps refuse to run until the QC worksheet is reviewed. |
 | `spectra` | `stat` | In-patch statistic to plot/compare (`median` or `mean`). |
 | `radiometry` | `earth_sun_normalize`, `e0_method` | Normalize L1B radiance to 1 AU at read time (removes the seasonal 1/d² solar-flux leak; on by default), and the `E0` provider (`table` ephemeris or `spencer` closed-form). Setting `earth_sun_normalize: false` writes the uncorrected derived products under a `variant_label` subfolder instead of overwriting the corrected baseline. |
 | `drift` | `alpha`, `n_bootstrap`, `seed` | Per-channel significance level (uncorrected bootstrap p); matched-pairs bootstrap iterations; RNG seed. |
-| `brdf` | `site_patches`, `exclude_sites`, `target_wl`, `min_scenes`, `n_bootstrap`, `per_site_boot`, `spectrum_n_boot`, `gamma_cap` | Pooled multi-site drift: the roster (one patch per PICS; `null` skips a site), excluded sites, single-channel wavelength, per-site scene floor, the three bootstrap counts, and the unstable-fit cap. Reuses `drift.alpha` + `qc.require_review`. |
+| `brdf` | `site_patches`, `exclude_sites`, `drift_exclude_sites`, `label`, `target_wl`, `single_channel_wl`, `min_scenes`, `n_bootstrap`, `per_site_boot`, `spectrum_n_boot`, `gamma_cap` | Pooled multi-site drift: the roster (one patch per PICS; `null` skips a site), sites left out entirely, sites kept in the design table but left out of the EMIT drift fits, an optional output subfolder (used for the 20 km run), the wavelengths of the diagnostic fits and of the single-channel figure, per-site scene floor, the three bootstrap counts, and the unstable-fit cap. Reuses `drift.alpha` + `qc.require_review`. |
 | `extract` | `cache_pixels`, `want_obs`, `filter_agg_flag`, `min_valid_frac` | Cache the raw pixel cube; stream OBS geometry; Aggregate-Flag screening + its threshold. |
 | `granule_search` | `date_start`, `date_end`, `patch_size_km` | Earthdata search window and patch size (step 2). |
 | `patch_gen` | `min_patch_km`, `increment_km` | Nested-patch tiling parameters (step 1). |
@@ -115,19 +125,20 @@ The per-patch `run_single_patch_*.py` scripts remain for one-off single-patch in
 | `earth_sun` | Earth–Sun distance + eccentricity factor `E0` (ephemeris table or Spencer closed-form) for the read-time 1-AU radiance normalization. |
 | `id_matched_pairs` | Matched-pair detection and SZA/VZA-over-time plotting (pure). |
 | `qc_gate` | The manual QC gate: filter `keep=FALSE` scenes; `is_reviewed` / `apply_qc_filter`. |
-| `display_qc_visuals` / `qc_report` / `qc_review` | QC figure rendering, PDF orchestration, and the interactive keep/remove reviewer. |
+| `display_qc_visuals` / `qc_report` / `qc_review` / `qc_review_ui` | QC figure rendering, PDF orchestration, and the interactive keep/remove reviewer. |
 | `display_spectra` | Overlay every QC-surviving scene's RAD/RFL spectrum for a patch. |
 | `delta_calculations` | Per-wavelength **t1→t2** % change across matched pairs (band-order join; tidy long CSV). |
 | `PICS_allpatches_aggregate_pairs` | **Option A** — collapse each acquisition pair's spatial-replicate patches to one median ΔR per channel, removing pseudo-replication before the fit. |
 | `matched_pairs_drift_analysis` / `matched_pairs_bootstrap` | Cross-PICS drift: per-channel Theil–Sen slope of ΔR vs Δt with a PICS-stratified matched-pairs bootstrap CI (shared plumbing + figure in the former, the estimator in the latter). |
-| `brdf_drift` | Pooled multi-site quasi-BRDF drift: per-site + joint `(α+β·cosθ)(1+γt)` fits, bootstraps, the shared-drift consistency check, and the design-table assembly. |
+| `brdf_drift` | Pooled multi-site quasi-BRDF drift: per-site + joint `(α+β·cosθₛ)(1+γt)` fits, bootstraps, the shared-drift consistency check, and the design-table assembly. |
 | `brdf_influence` | Site-influence test (Appendix B): leave-one-out and leave-two-out refits of the pooled BRDF drift, with a paired bootstrap CI on each shift from the four-site fit. |
 | `brdf_loo` | Per-channel leave-one-out spectra; used for the OLI-2 invariance check. |
 | `patch_size_sensitivity` | Compare the BRDF drift spectrum across patch sizes (Appendix A). |
-| `cos_sza_corr` | cos(SZA)-vs-time collinearity check (table + figure) for the BRDF design. |
+| `cos_sza_corr` | Within-site Spearman correlation of cos(SZA) with time, for EMIT and OLI-2. |
 | `landsat_cube_extract` | Landsat 9 OLI-2 TOA extraction over a patch (STAC + windowed `rasterio` COG reads); the Landsat analog of the EMIT cube extract. |
 | `landsat_brdf` | Landsat design-table assembly + per-site / leave-one-out drift, reusing `brdf_drift`'s fit. |
 | `landsat_qc_report` / `landsat_qc_visuals` / `landsat_qc_review` | Landsat QC snapshot PDF, figure rendering, and the interactive keep/remove reviewer. |
+| `viz.figures` / `viz.style` | Publication-figure builders and themes (manuscript, slides). |
 
 The function libraries are side-effect-free; each is driven by a thin runner in `scripts/`.
 
@@ -145,7 +156,7 @@ Steps 1–2 are global to a PICS site; steps 3–6 are per-patch analyses branch
 
    **QC gate.** Enter keep/remove verdicts either interactively (**`run_qc_review.py`** / **`run_PICS_allpatches_qc_review.py`** — a matplotlib reviewer with mouse/keyboard verdicts written straight to `qc.csv`) or by hand (set `keep=FALSE` with a `reason`, then `reviewed=TRUE` in the top row). Verdicts are **opt-out** (default keep), preserved across re-runs, and gated: steps 5–6 refuse to run until `reviewed=TRUE` (unless `qc.require_review` is false).
 
-5. **`run_id_matched_pairs.py`** (batched: **`run_PICS_allpatches_id_matched_pairs.py`**) — Pure **local** post-processor: read the geometry table, **apply the QC gate**, then write the matched-pair CSV and the SZA/VZA-over-time figure. A matched pair is two acquisitions with \|ΔSZA\| ≤ `matching.sza_tol`, \|ΔVZA\| ≤ `matching.vza_tol`, and at least `matching.min_pair_days` apart.
+5. **`run_id_matched_pairs.py`** (batched: **`run_PICS_allpatches_id_matched_pairs.py`**) — Pure **local** post-processor: read the geometry table, **apply the QC gate**, then write the matched-pair CSV and the SZA/VZA-over-time figure. A matched pair is two acquisitions with \|ΔSZA\| ≤ `matching.sza_tol`, \|ΔVZA\| ≤ `matching.vza_tol` (off by default), and at least `matching.min_pair_days` apart.
 
 6. **`run_delta_calculations.py`** (batched: **`run_PICS_allpatches_delta_calculations.py`**) — Join the matched-pairs CSV with the per-channel stats and write a tidy long CSV of the pairwise **t1→t2** percent change (median & mean, RFL + RAD) at every wavelength → `data/delta_r/per_patch/{site}_{patch}_delta.csv`. Scenes are aligned **by band order** (band *i* ↔ band *i*), not by exact wavelength — EMIT recalibrated its wavelengths mid-record (~0.09 nm shift between processing eras), so an exact match would silently drop cross-era pairs. `absorption_band_flag` marks deep water-vapor bands (where L2A reflectance is fill). Any pair that can't be formed is reported **loudly** and the run exits non-zero: *skipped* (missing radiance stats — re-run step 3) or *degenerate* (band grids don't correspond).
 
@@ -159,7 +170,7 @@ Steps 1–2 are global to a PICS site; steps 3–6 are per-patch analyses branch
 
 ### BRDF — pooled multi-site drift (parallel branch)
 
-An **independent second drift estimate** that consumes the same extracted data (per-channel stats + geometry + QC gate) but answers the drift question with a regression instead of matched pairs. Every PICS contributes **one representative patch = one "site"**; all sites share a single drift rate while each keeps its own brightness/BRDF terms, fitting the `2S+1` model `ρ̂ₛ = (αₛ + βₛ·cosθ)(1 + γt)` (`t` = years since the earliest scene across all sites, a common clock; `γ` = the one shared drift). Geometry is *modelled out* via the `cosθ` term rather than matched away. Configure the roster in the `run_config.yaml` `brdf:` block, then run the three scripts (or `run_pipeline.py brdf`):
+An **independent second drift estimate** that consumes the same extracted data (per-channel stats + geometry + QC gate) but answers the drift question with a regression instead of matched pairs. Every PICS contributes **one representative patch = one "site"**; all sites share a single drift rate while each keeps its own brightness/BRDF terms, fitting the `2n+1`-parameter model `X = (αₚ + βₚ·cosθₛ)(1 + γt)`, where `X` is the in-patch median radiance or reflectance, `p` the patch, and `θₛ` the solar zenith angle (`t` = years since the earliest scene across all sites, a common clock; `γ` = the one shared drift). Geometry is *modelled out* via the `cosθ` term rather than matched away. Configure the roster in the `run_config.yaml` `brdf:` block, then run the three scripts (or `run_pipeline.py brdf`):
 
 9. **`run_brdf_assemble.py`** — Resolve the roster; build the pooled per-scene **design table** (per site: QC-surviving, reflectance-bearing scenes with median ρ at the channel nearest `brdf.target_wl`; common clock `t`, `g = cos SZA`); apply the `brdf.min_scenes` floor (**warns** on drops). Writes `data/brdf/brdf_design.csv`, `data/brdf/brdf_leverage.csv`, and the leverage/confounding scatter.
 
@@ -167,7 +178,7 @@ An **independent second drift estimate** that consumes the same extracted data (
 
 11. **`run_brdf_drift_spectrum.py`** — Repeat the pooled joint fit at **every** EMIT channel (water-vapor bands excluded), with a two-sided (uncorrected) bootstrap p per channel, plus an unstable-channel flag (`brdf.gamma_cap`). Writes `data/brdf/brdf_drift_spectrum.csv` (the multi-site analog of the matched-pairs drift spectrum) + the drift-spectrum figure.
 
-> **Trust the pooled γ only if the consistency check is clean.** A `fail` (per-site CIs disjoint) means the pooled value blends differing true drifts — a red flag, not a result; a `marginal` warrants caution. Mauritania 2 is excluded by default (too few QC-surviving scenes to constrain γ); the `min_scenes` floor enforces this generally.
+> **Trust the pooled γ only if the consistency check is clean.** A `fail` (per-site CIs disjoint) means the pooled value blends differing true drifts — a red flag, not a result; a `marginal` warrants caution. Mauritania 2 is excluded by default (too few QC-surviving scenes to constrain γ); the `min_scenes` floor enforces this generally. Mauritania 1 is kept in the design table but left out of the EMIT drift fits, because OLI-2 shows that it is not temporally invariant.
 
 ### Landsat 9 OLI-2 control (parallel branch)
 
@@ -197,14 +208,47 @@ The columns and units of every output CSV/table are documented in **[`docs/data_
 
 ## Data availability & reproduction
 
-This GitHub repository holds **code only** — the contents of `data/` and `figures/` are gitignored. The data needed to reproduce the manuscript are deposited separately at **Dryad**:
+This GitHub repository holds **code only** — the contents of `data/` and `figures/` are gitignored. The data needed to reproduce the manuscript are deposited separately at **Dryad** (https://doi.org/10.5061/dryad.xd2547f02):
 
 - the per-channel stat tables, geometry, matched pairs, and the derived drift / design / band-comparison CSVs; and
 - the **QC worksheets** (`data/qc/*_qc.csv` and `data/landsat/qc/*_qc.csv`) — the record of the manual keep/remove verdicts (with reasons). Because the QC gate reads these, a run reproduces the **exact** screened scene set, so the pipeline's one manual step is fully captured and auditable.
 
 Not deposited (regenerable and bulky): the raw **pixel cubes** and the per-scene **QC snapshot PDFs**. A from-scratch rebuild re-streams/re-extracts those from Earthdata (EMIT) and the requester-pays `usgs-landsat` S3 (Landsat).
 
-To reproduce: create the env (Quick start), unzip the Dryad archives into `data/`, then run the `drift`, `brdf`, `compare`, `figures`, and `appendix` stages, plus `scripts/run_landsat_brdf_drift_spectrum.py`, `scripts/run_landsat_brdf_robustness.py` and `scripts/run_landsat_brdf_influence.py` for the OLI-2 drift. These run entirely from the deposited CSVs and need no credentials (the QC worksheets already carry the review verdicts). The `setup` and `extract` stages, and the extraction steps of the `landsat` stage, rebuild the per-scene summaries from the raw granules and need the Earthdata / AWS credentials above.
+To reproduce: create the env (Quick start), unzip the Dryad archives into `data/`, then run:
+
+```bash
+python scripts/run_landsat_brdf_drift_spectrum.py   # OLI-2 drift
+python scripts/run_landsat_brdf_robustness.py
+python scripts/run_landsat_brdf_influence.py
+python scripts/run_pipeline.py drift
+python scripts/run_pipeline.py brdf
+python scripts/run_pipeline.py compare
+python scripts/run_pipeline.py appendix
+python scripts/run_pipeline.py figures
+```
+
+The bootstraps use 1,000 replicates and fixed seeds, so the `drift` and `brdf` stages are the slowest. These steps run entirely from the deposited CSVs and need no credentials (the QC worksheets already carry the review verdicts). The `setup` and `extract` stages, and the extraction steps of the `landsat` stage, rebuild the per-scene summaries from the raw granules and need the Earthdata / AWS credentials above.
+
+### Where each result comes from
+
+Figure files are written to `figures/publication/manuscript/` unless noted.
+
+| Manuscript item | Script | Output |
+| --- | --- | --- |
+| Table 1 | `run_data_volume_table.py` | `data/table1_data_volume.csv` |
+| Fig. 1 | `run_publication_figures.py` | Panels a, b, d: `studyoverview_panel{A,B,D}_*`. Panel c is a true-color image added in a layout program. |
+| Fig. 2 | `run_publication_figures.py` | `meanspectra_byPICS` |
+| Fig. 3 | `run_publication_figures.py` | `solargeometry_rad_rfl` |
+| Fig. 4 | `run_publication_figures.py` | `temporal_coverage` |
+| Fig. 5 (OLI-2 invariance) | `run_landsat_brdf_robustness.py`, then `run_publication_figures.py` | `landsat_invariance_spectra` |
+| Fig. 6 (drift spectra) | `run_brdf_drift_spectrum.py` and `run_matched_pairs_drift_analysis.py`, then `run_publication_figures.py` | `emit_drift_spectrum_overlay` |
+| Fig. 7 | `run_publication_figures.py` | `brdf_singlechannel_2204nm` |
+| Fig. 8 | `run_emit_oli2_band_comparison.py`, then `run_publication_figures.py` | `emit_oli2_band_comparison` |
+| Fig. A1 (20 km patches) | `run_patch_size_sensitivity.py` | `figures/20_km_patch_sensitivity/` |
+| Figs. B1–B3 | `run_brdf_influence.py` | `brdf_influence_band_shifts`, `brdf_influence_loo_spectra`, `brdf_influence_lto_spectra` |
+| cos(SZA)–time correlations (text) | `run_cos_sza_corr.py` | `data/cos_sza_corr/` |
+| OLI-2 leave-one-out shifts (text) | `run_landsat_brdf_influence.py` | `data/landsat/brdf/landsat_loo_shifts.csv` |
 
 ## Pixel-cube cache
 
@@ -216,4 +260,4 @@ Both cube-extract runners can persist the raw, **unscreened** in-patch pixel cub
 pytest
 ```
 
-Unit tests cover the core science (band-order delta join, the PICS-stratified matched-pairs bootstrap drift statistics — verified by recovering a known injected slope with a bracketing CI — matched-pair detection, the QC gate, and the BRDF fits, verified by recovering a known injected `(αₛ, βₛ, γ)`, plus the shared-drift consistency verdicts) and the config/paths/pipeline plumbing. Run them before and after any refactor to confirm the numbers are unchanged.
+Unit tests cover the core science (band-order delta join, the PICS-stratified matched-pairs bootstrap drift statistics — verified by recovering a known injected slope with a bracketing CI — matched-pair detection, the QC gate, and the BRDF fits, verified by recovering a known injected `(α, β, γ)`, the shared-drift consistency verdicts, and the site-influence test) and the config/paths/pipeline plumbing. Run them before and after any refactor to confirm the numbers are unchanged.

@@ -33,10 +33,9 @@ The bare-function ``method=`` default below stays ``"spencer"`` so the library i
 self-contained (no data-file read) when called directly; the pipeline passes
 ``cfg.e0_method`` (``table`` by default), so production runs use the table.
 
-This module is the single source of the ``E0`` formula: both the pipeline loaders
-(:func:`emit_pics.delta_calculations.load_scene_spectrum`,
-:func:`emit_pics.brdf_drift.scene_perchannel`) and
-``notebooks/earth_sun_distance_diagnostic.ipynb`` import from here, so the
+This module is the single source of the ``E0`` formula: the pipeline loaders
+(:func:`emit_pics.delta_calculations.load_scene_spectrum` and
+:func:`emit_pics.brdf_drift.scene_perchannel`) both import from here, so the
 correction is defined once and cannot drift between them.
 
 Pure function library — no side effects on import (the distance table is read
