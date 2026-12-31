@@ -18,6 +18,24 @@ from matplotlib.patches import Rectangle
 from emit_pics.viz import style
 
 
+def _outer_letters(fig, axes):
+    """Label panels ``a)``, ``b)``, ... at the outer top-left corner (manuscript only).
+
+    Each letter sits at the left edge of the panel's y-label, level with the top of the
+    axes. The layout is solved first and the letters are kept out of it, so adding them
+    does not move the panels.
+    """
+    if style.show_title():                       # slide theme: no letters
+        return
+    fig.canvas.draw()
+    to_fig = fig.transFigure.inverted()
+    for i, ax in enumerate(axes):
+        x = to_fig.transform((ax.get_tightbbox().x0, 0))[0]
+        t = fig.text(max(x, 0.004), ax.get_position().y1, f"{chr(97 + i)})", va="top",
+                     ha="left", fontsize=12, fontweight="bold", fontfamily="Arial")
+        t.set_in_layout(False)
+
+
 def drift_spectrum(df, *, size="double", aspect=0.60, sig_col="sig_raw",
                    sig_label="significant (95% CI excludes 0)", corner_label=None,
                    ylim=(-2.5, 2.5), title="EMIT pooled radiometric drift spectrum"):
@@ -191,7 +209,7 @@ def brdf_site_mean_spectra(spectra, *, landsat_spectra=None, size="double",
                            aspect=None, figsize=None,
                            rad_label="EMIT mean TOA radiance,\n$L$ (µW/cm²/sr/nm)",
                            rfl_label="EMIT mean surface\nreflectance, $\\rho$ (unitless)",
-                           toa_label="Landsat 9 OLI-2 mean TOA\nreflectance, $\\rho$ (unitless)",
+                           toa_label="Landsat 9 OLI-2 mean TOA\nreflectance, $\\rho_{\\mathrm{TOA}}$ (unitless)",
                            title="Mean spectra by PICS (10 km BRDF patch)"):
     """Stacked mean-spectra panels, one line per PICS, in stable per-site colours.
 
@@ -281,6 +299,7 @@ def brdf_site_mean_spectra(spectra, *, landsat_spectra=None, size="double",
     axes[-1].set_xlabel("Wavelength (nm)")
     if style.show_title():
         axes[0].set_title(title)
+    _outer_letters(fig, axes)
     return fig
 
 
@@ -556,19 +575,14 @@ def brdf_cos_sza(design, *, landsat_design=None, site="Libya_4", fig_width=6.5,
     if not pooled:
         design = design[design["site"].map(_norm_site) == _norm_site(site)]
         site_label = str(site).replace("_", " ")
-        # Site abbreviation (Libya_4 -> L4) for the cos(theta) axis subscript.
-        _p = str(site).replace(" ", "_").split("_")
-        _abbr = _p[0][0].upper() + (_p[-1] if _p[-1].isdigit() else "")
-        xlabel = rf"$\cos\theta_{{{_abbr}}}$"
-    else:
-        xlabel = r"$\cos\theta$"
+    xlabel = r"$\cos\theta_s$"
     styles = style.site_styles(design["site"].unique()) if pooled else None
 
     # Panels left-to-right: optional Landsat TOA (a), then EMIT radiance, reflectance.
     panels = []
     if landsat_design is not None and not pooled:
         panels.append(("toa", landsat_design, "rho_toa",
-                       "Landsat 9 OLI-2 median TOA\nreflectance, $\\rho$ (unitless)"))
+                       "Landsat 9 OLI-2 median TOA\nreflectance, $\\rho_{\\mathrm{TOA}}$ (unitless)"))
     panels.append(("rad", design, "rho_rad",
                    "EMIT median TOA radiance,\n$L$ (µW/cm²/sr/nm)"))
     panels.append(("rfl", design, "rho_rfl",
@@ -628,6 +642,7 @@ def brdf_cos_sza(design, *, landsat_design=None, site="Libya_4", fig_width=6.5,
         t = suptitle or (f"Illumination dependence — {subj}"
                          + (f", band ≈ {target_wl:.0f} nm" if target_wl else ""))
         fig.suptitle(t, fontsize=12 * sc, fontweight="bold")
+    _outer_letters(fig, axes)
     return fig
 
 
@@ -641,7 +656,7 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
     (falling back to ``brdf.target_wl`` when unset):
 
     * **top row** — per-site *corrected* collapse for radiance (A) and reflectance
-      (B): each scene's ``rho`` divided by its own ``(alpha_s + beta_s cos theta)``
+      (B): each scene's ``rho`` divided by its own ``(alpha_p + beta_p cos theta_s)``
       so every site falls onto the shared ``1 + gamma t`` line (drawn black); the
       per-panel γ is printed bottom-left.
     * **bottom** — the pooled shared-γ bootstrap histogram (rad + rfl overlaid),
@@ -681,8 +696,8 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
     # Product identifiers (in-panel, top-right) and y-axis labels: radiance uses the
     # radiance symbol L, reflectance uses rho. Reused for the bootstrap legend below.
     PROD_LABEL = {"rad": r"Radiance, $L$", "rfl": r"Reflectance, $\rho$"}
-    YLAB = {"rad": r"$L\,/\,(\alpha_s + \beta_s\,\cos\theta)$",
-            "rfl": r"$\rho\,/\,(\alpha_s + \beta_s\,\cos\theta)$"}
+    YLAB = {"rad": r"$L\,/\,(\alpha_p + \beta_p\,\cos\theta_s)$",
+            "rfl": r"$\rho\,/\,(\alpha_p + \beta_p\,\cos\theta_s)$"}
 
     # Top row: per-site corrected collapse onto the shared drift line.
     for key in ("rad", "rfl"):
@@ -740,6 +755,7 @@ def brdf_single_channel(joint, boots, T0, *, target_wl=None,
         band = f" — band ≈ {target_wl:.0f} nm" if target_wl else ""
         fig.suptitle(f"Quasi-BRDF corrected collapse & pooled-γ bootstrap{band}",
                      fontsize=12 * sc, fontweight="bold")
+    _outer_letters(fig, [axd["rad"], axd["rfl"], axd["boot"]])
     return fig
 
 
@@ -1384,7 +1400,7 @@ def emit_oli2_band_comparison(bands, *, fig_w=6.5, fig_h=3.1):
     from matplotlib.lines import Line2D
     sc = style.scale()
     U = "% yr$^{-1}$"
-    SER = [("landsat", "Landsat 9 OLI-2 TOA reflectance, $\\rho$", "#CC79A7"),
+    SER = [("landsat", "Landsat 9 OLI-2 TOA reflectance, $\\rho_{\\mathrm{TOA}}$", "#CC79A7"),
            ("emit_rad", "EMIT TOA radiance, $L$", style.PRODUCT_STYLE["rad"]["color"]),
            ("emit_rfl", "EMIT surface reflectance, $\\rho$", style.PRODUCT_STYLE["rfl"]["color"])]
 
