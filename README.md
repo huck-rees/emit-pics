@@ -261,3 +261,7 @@ pytest
 ```
 
 Unit tests cover the core science (band-order delta join, the PICS-stratified matched-pairs bootstrap drift statistics — verified by recovering a known injected slope with a bracketing CI — matched-pair detection, the QC gate, and the BRDF fits, verified by recovering a known injected `(α, β, γ)`, the shared-drift consistency verdicts, and the site-influence test) and the config/paths/pipeline plumbing. Run them before and after any refactor to confirm the numbers are unchanged.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The data at Dryad are released separately under CC0 1.0.

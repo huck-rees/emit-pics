@@ -19,6 +19,7 @@ name = "emit-pics"
 version = "0.1.0"
 description = "Radiometric temporal-stability analysis of NASA EMIT over North African PICS."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
